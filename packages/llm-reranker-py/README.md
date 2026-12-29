@@ -1,6 +1,6 @@
 # llm-reranker for Python
 
-[![PyPI version](https://img.shields.io/pypi/v/llm-reranker.svg)](https://pypi.org/project/llm-reranker/)
+[![PyPI version](https://img.shields.io/pypi/v/llm-reranker)](https://pypi.org/project/llm-reranker/)
 [![CI](https://github.com/jus-a-dev/rag-retrieval-reranker-explorer/actions/workflows/llm-reranker-py.yml/badge.svg)](https://github.com/jus-a-dev/rag-retrieval-reranker-explorer/actions/workflows/llm-reranker-py.yml)
 
 Rerank RAG retrieval results with an LLM. Pass a query and the candidate chunks your vector search returned. An LLM scores each chunk from 0 to 100 against the full query, and you get the chunks back best first.

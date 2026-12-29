@@ -1,7 +1,7 @@
 # Embedding Explorer
 
 [![npm version](https://img.shields.io/npm/v/llm-reranker.svg?label=llm-reranker)](https://www.npmjs.com/package/llm-reranker)
-[![PyPI version](https://img.shields.io/pypi/v/llm-reranker.svg?label=llm-reranker%20%28PyPI%29)](https://pypi.org/project/llm-reranker/)
+[![PyPI version](https://img.shields.io/pypi/v/llm-reranker?label=llm-reranker%20%28PyPI%29)](https://pypi.org/project/llm-reranker/)
 [![llm-reranker CI](https://github.com/jus-a-dev/rag-retrieval-reranker-explorer/actions/workflows/llm-reranker.yml/badge.svg)](https://github.com/jus-a-dev/rag-retrieval-reranker-explorer/actions/workflows/llm-reranker.yml)
 [![license](https://img.shields.io/github/license/jus-a-dev/rag-retrieval-reranker-explorer.svg)](LICENSE)
 
