@@ -7,6 +7,32 @@ Embeddings represent text as numerical vectors in semantic space.
 Cosine similarity measures the angle between two embedding vectors.
 Reranking uses a language model to assess relevance more deeply.`
 
+const GENERIC_ERROR = 'The request could not be completed.'
+const FIELD_LABELS = { documents: 'Document chunks', query: 'Search query', top_k: 'Relevant results' }
+const MAX_SHOWN_PROBLEMS = 3
+
+// Django REST Framework puts some errors in `detail` and groups validation errors by field.
+// Errors for single chunks are grouped once more, by the position of the chunk in the list.
+function describeError(body) {
+  if (typeof body?.detail === 'string' && body.detail) return body.detail
+
+  const problems = Object.entries(FIELD_LABELS).flatMap(([field, label]) => {
+    const errors = body?.[field]
+    if (field === 'documents' && errors && typeof errors === 'object' && !Array.isArray(errors)) {
+      return Object.entries(errors).flatMap(([index, messages]) => withLabel(`Chunk ${Number(index) + 1}`, messages))
+    }
+    return withLabel(label, errors)
+  })
+  if (problems.length === 0) return GENERIC_ERROR
+
+  const hidden = problems.length - MAX_SHOWN_PROBLEMS
+  return problems.slice(0, MAX_SHOWN_PROBLEMS).join(' ') + (hidden > 0 ? ` (and ${hidden} more)` : '')
+}
+
+function withLabel(label, messages) {
+  return [messages].flat().filter((message) => typeof message === 'string').map((message) => `${label}: ${message}`)
+}
+
 function App() {
   const [view, setView] = useState('cosine')
   const [documentsText, setDocumentsText] = useState(EXAMPLE_DOCUMENTS)
@@ -50,8 +76,9 @@ function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ documents, query: requestQuery, top_k: safeTopK }),
       })
-      const body = await response.json()
-      if (!response.ok) throw new Error(body.detail || 'The request could not be completed.')
+      // An error page from a proxy or the server may not be JSON.
+      const body = await response.json().catch(() => null)
+      if (!response.ok || !body) throw new Error(describeError(body))
       updateResponse(submittedView, { data: body, submittedQuery: requestQuery })
     } catch (requestError) {
       updateResponse(submittedView, { data: null, error: requestError.message, submittedQuery: '' })

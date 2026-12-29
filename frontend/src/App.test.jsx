@@ -81,6 +81,33 @@ describe('App reranking', () => {
     )
   })
 
+  it.each([
+    ['one chunk', { documents: { 0: ['Ensure this field has no more than 4000 characters.'] } }, 'Chunk 1: Ensure this field has no more than 4000 characters.'],
+    ['the list of chunks', { documents: ['Ensure this field has no more than 100 elements.'] }, 'Document chunks: Ensure this field has no more than 100 elements.'],
+    ['the query', { query: ['Ensure this field has no more than 4000 characters.'] }, 'Search query: Ensure this field has no more than 4000 characters.'],
+    ['top_k', { top_k: ['top_k cannot exceed the number of document chunks.'] }, 'Relevant results: top_k cannot exceed the number of document chunks.'],
+    ['several fields', { documents: { 2: ['Too long.'] }, query: ['Too long.'] }, 'Chunk 3: Too long. Search query: Too long.'],
+    ['many chunks', { documents: { 0: ['Too long.'], 1: ['Too long.'], 4: ['Too long.'], 5: ['Too long.'], 9: ['Too long.'] } }, 'Chunk 1: Too long. Chunk 2: Too long. Chunk 5: Too long. (and 2 more)'],
+    ['an unknown field', { other: ['Something else.'] }, 'The request could not be completed.'],
+    ['nothing', null, 'The request could not be completed.'],
+  ])('explains a rejected request with a problem in %s', async (_name, body, message) => {
+    fetch.mockResolvedValue({ ok: false, json: async () => body })
+    render(<App />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Visualize similarity' }))
+
+    expect((await screen.findByRole('alert')).textContent).toBe(message)
+  })
+
+  it('shows the generic message when an error response is not JSON', async () => {
+    fetch.mockResolvedValue({ ok: false, json: async () => JSON.parse('<h1>Bad Gateway</h1>') })
+    render(<App />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Visualize similarity' }))
+
+    expect((await screen.findByRole('alert')).textContent).toBe('The request could not be completed.')
+  })
+
   it('requires a query and a non-empty document before making a request', () => {
     render(<App />)
 
