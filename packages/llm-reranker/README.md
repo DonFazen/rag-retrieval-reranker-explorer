@@ -164,7 +164,7 @@ try {
 }
 ```
 
-Invalid arguments, such as a blank query, `topN: 0` or a document with no readable text, throw a `TypeError` before any request is made.
+Invalid arguments throw a `TypeError` before any request is made. Examples are a blank query, `topN: 0`, a document with no readable text, a `baseURL` that isn't an `http://` or `https://` URL, and an `apiKey` with a line break inside it. The error never shows the key.
 
 ## Limits and tips
 

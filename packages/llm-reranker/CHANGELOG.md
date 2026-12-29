@@ -4,6 +4,16 @@ All notable changes to `llm-reranker` are recorded here. The format follows [Kee
 
 ## [Unreleased]
 
+### Security
+
+- An API key with a line break or another invalid character inside it no longer appears in the error. Such a key now throws a `TypeError` that doesn't show it. In 0.1.0, the message, stack and `cause` of the `RerankError` contained the key.
+
+### Fixed
+
+- A `baseURL` that isn't an `http://` or `https://` URL, or that contains a username or password, throws a `TypeError` with a clear message. Before, the request was attempted and failed with a `provider_error`.
+- A reply that opens a code fence and is then filled with newlines no longer blocks the process. 500,000 newlines took over a minute.
+- Whitespace around an API key is removed, and a key that is only whitespace counts as missing.
+
 ## [0.1.0] - 2026-12-17
 
 First release.

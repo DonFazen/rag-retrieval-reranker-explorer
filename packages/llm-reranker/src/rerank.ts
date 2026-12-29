@@ -48,13 +48,17 @@ export async function rerank<T>(
   }
 
   const baseURL = (options.baseURL ?? DEFAULT_BASE_URL).replace(/\/+$/, '');
-  const isGroq = new URL(baseURL).hostname === GROQ_HOSTNAME;
-  const apiKey = options.apiKey ?? (isGroq ? readEnv('GROQ_API_KEY') : undefined);
+  const isGroq = parseBaseURL(baseURL).hostname === GROQ_HOSTNAME;
+  const apiKey = (options.apiKey ?? (isGroq ? readEnv('GROQ_API_KEY') : undefined))?.trim();
   if (isGroq && !apiKey) {
     throw new RerankError(
       'missing_api_key',
       'No Groq API key found. Pass { apiKey } or set the GROQ_API_KEY environment variable.',
     );
+  }
+  if (apiKey && !/^[\x20-\x7e]+$/.test(apiKey)) {
+    // The error fetch throws for such a header would show the key.
+    throw new TypeError("apiKey contains characters that can't be sent in an HTTP header.");
   }
   const fetchImpl = options.fetch ?? globalThis.fetch;
   if (typeof fetchImpl !== 'function') {
@@ -282,8 +286,30 @@ function defaultGetText(document: unknown, index: number): string {
  */
 function extractJson(content: string): string {
   const withoutReasoning = content.replace(/^\s*<think>[\s\S]*?<\/think>/i, '');
-  const fenced = /^\s*```(?:json)?\s*\n([\s\S]*?)\n?```\s*$/i.exec(withoutReasoning);
-  return fenced ? fenced[1]! : withoutReasoning;
+  // Matching the whole fence with one pattern takes quadratic time when a model fills its reply with newlines.
+  const opening = /^\s*```(?:json)?(\s*)/i.exec(withoutReasoning);
+  if (opening?.[1]!.includes('\n')) {
+    const fenced = withoutReasoning.slice(opening[0].length).trimEnd();
+    if (fenced.endsWith('```')) {
+      return fenced.slice(0, -3);
+    }
+  }
+  return withoutReasoning;
+}
+
+function parseBaseURL(baseURL: string): URL {
+  let url: URL | undefined;
+  try {
+    url = new URL(baseURL);
+  } catch {
+    // Reported below.
+  }
+  if (!url || !['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
+    throw new TypeError(
+      `baseURL must be an http:// or https:// URL without a username or password, for example ${DEFAULT_BASE_URL}.`,
+    );
+  }
+  return url;
 }
 
 function readEnv(name: string): string | undefined {

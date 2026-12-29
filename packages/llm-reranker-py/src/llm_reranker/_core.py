@@ -298,8 +298,8 @@ def extract_json(content: str) -> str:
     think = re.match(r"\s*<think>.*?</think>", content, re.IGNORECASE | re.DOTALL)
     if think:
         content = content[think.end() :]
-    # The npm package matches the whole fence with one pattern. That takes quadratic time when a model fills its reply
-    # with newlines, which Python would spend blocking the event loop. So only the opening is matched here.
+    # Matching the whole fence with one pattern takes quadratic time when a model fills its reply with newlines, which
+    # would block the event loop. So only the opening is matched here.
     opening = re.match(r"\s*```(?:json)?(\s*)", content, re.IGNORECASE)
     if opening and "\n" in opening[1]:
         fenced = content[opening.end() :].rstrip()

@@ -1,3 +1,5 @@
+import { inspect } from 'node:util';
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createReranker, DEFAULT_MODEL, ProviderResponse, rerank, RerankError } from '../src/index.js';
@@ -105,6 +107,56 @@ describe('rerank', () => {
   });
 
   it.each([
+    ['a line break', 'gsk_first\nsecond'],
+    ['a carriage return and line break', 'gsk_first\r\nsecond'],
+    ['a null character', 'gsk_first\0second'],
+    ['a curly quote', 'gsk_first\u2019second'],
+  ])('rejects an API key containing %s without showing it', async (_label, apiKey) => {
+    const fetch = fakeFetch();
+
+    const error = await rerank('query', ['doc'], { fetch, apiKey }).catch((reason: unknown) => reason);
+
+    expect(error).toBeInstanceOf(TypeError);
+    expect(inspect(error)).not.toMatch(/gsk_|second/);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('removes whitespace around the API key', async () => {
+    vi.stubEnv('GROQ_API_KEY', ' env-key\n');
+    const fetch = fakeFetch(completion(rankings([0, 90])), completion(rankings([0, 90])));
+
+    await rerank('query', ['doc'], { fetch });
+    await rerank('query', ['doc'], { fetch, apiKey: '\tmy-key\r\n' });
+
+    expect(fetch.mock.calls[0]![1]!.headers).toMatchObject({ authorization: 'Bearer env-key' });
+    expect(fetch.mock.calls[1]![1]!.headers).toMatchObject({ authorization: 'Bearer my-key' });
+  });
+
+  it('treats a blank API key as missing', async () => {
+    const fetch = fakeFetch();
+
+    await expect(rerank('query', ['doc'], { fetch, apiKey: ' \n' })).rejects.toMatchObject({ code: 'missing_api_key' });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['ftp://api.groq.com/openai/v1'],
+    ['localhost:11434/v1'],
+    ['api.groq.com/openai/v1'],
+    ['https://user:hunter2@example.com/v1'],
+    [''],
+  ])('rejects the baseURL %j before sending anything', async (baseURL) => {
+    const fetch = fakeFetch();
+
+    const error = await rerank('query', ['doc'], { fetch, baseURL }).catch((reason: unknown) => reason);
+
+    expect(error).toBeInstanceOf(TypeError);
+    expect((error as TypeError).message).toMatch(/^baseURL must be an http/);
+    expect(inspect(error)).not.toContain('hunter2');
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it.each([
     ['an incomplete ranking list', rankings([0, 10])],
     ['a duplicate id', rankings([0, 10], [0, 20])],
     ['an unknown id', rankings([0, 10], [5, 20])],
@@ -130,6 +182,16 @@ describe('rerank', () => {
     const [result] = await rerank('query', ['doc'], { fetch });
 
     expect(result!.score).toBe(12);
+  });
+
+  it('rejects an unclosed code fence full of newlines quickly', async () => {
+    const fetch = fakeFetch(completion('```json' + '\n'.repeat(500_000) + 'x'));
+    const start = performance.now();
+
+    await expect(rerank('query', ['doc'], { fetch, maxRetries: 0 })).rejects.toMatchObject({ code: 'invalid_response' });
+
+    // The time used to grow with the square of the length: over a minute for this reply.
+    expect(performance.now() - start).toBeLessThan(2_000);
   });
 
   it('ignores a leading <think> reasoning block', async () => {
