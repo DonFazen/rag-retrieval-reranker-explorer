@@ -101,7 +101,7 @@ describe('App reranking', () => {
   })
 
   it('shows the generic message when an error response is not JSON', async () => {
-    fetch.mockResolvedValue({ ok: false, json: async () => JSON.parse('<h1>Bad Gateway</h1>') })
+    fetch.mockResolvedValue({ ok: false, status: 500, json: async () => JSON.parse('<h1>Server Error</h1>') })
     render(<App />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Visualize similarity' }))
@@ -116,6 +116,32 @@ describe('App reranking', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Visualize similarity' }))
 
     expect((await screen.findByRole('alert')).textContent).toBe('The request could not be completed.')
+  })
+
+  it.each(['Visualize similarity', 'Retrieve and rerank'])('says when the backend is not running after clicking %s', async (name) => {
+    fetch.mockResolvedValue({ ok: false, status: 502, json: async () => JSON.parse('') })
+    render(<App />)
+
+    if (name === 'Retrieve and rerank') selectReranker()
+    fireEvent.click(screen.getByRole('button', { name }))
+
+    expect((await screen.findByRole('alert')).textContent).toBe('The backend isn\'t running. See "Run locally" in the README.')
+  })
+
+  it.each([
+    ['no results or query position', {}],
+    ['no query position', { results: [], total_documents: 0 }],
+    ['no results', { query_position: [0, 0], total_documents: 0 }],
+    ['a list instead of an object', []],
+  ])('shows the generic message when a successful response has %s', async (_name, body) => {
+    fetch.mockResolvedValue({ ok: true, json: async () => body })
+    render(<App />)
+
+    fireEvent.change(screen.getByLabelText('Search query'), { target: { value: 'My own query' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Visualize similarity' }))
+
+    expect((await screen.findByRole('alert')).textContent).toBe('The request could not be completed.')
+    expect(screen.getByLabelText('Search query')).toHaveValue('My own query')
   })
 
   it('requires a query and a non-empty document before making a request', () => {
@@ -152,6 +178,16 @@ describe('App reranking', () => {
     expect(within(articles[1]).getByText(second)).toBeInTheDocument()
     expect(within(articles[1]).getByText('#2')).toBeInTheDocument()
   }
+
+  it('posts the similarity request to the retrieval endpoint', async () => {
+    fetch.mockResolvedValue(resultsResponse(cosineResults))
+    render(<App />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Visualize similarity' }))
+
+    await screen.findByText('First cosine candidate')
+    expect(fetch).toHaveBeenCalledExactlyOnceWith('/api/retrieve/', expect.objectContaining({ method: 'POST' }))
+  })
 
   it('keeps cosine results out of the unsubmitted reranker view and restores them when switching back', async () => {
     fetch.mockResolvedValueOnce(resultsResponse(cosineResults))

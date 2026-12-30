@@ -8,6 +8,7 @@ Cosine similarity measures the angle between two embedding vectors.
 Reranking uses a language model to assess relevance more deeply.`
 
 const GENERIC_ERROR = 'The request could not be completed.'
+const BACKEND_DOWN_ERROR = 'The backend isn\'t running. See "Run locally" in the README.'
 const FIELD_LABELS = { documents: 'Document chunks', query: 'Search query', top_k: 'Relevant results' }
 const MAX_SHOWN_PROBLEMS = 3
 
@@ -78,7 +79,11 @@ function App() {
       })
       // An error page from a proxy or the server may not be JSON.
       const body = await response.json().catch(() => null)
-      if (!response.ok || !body) throw new Error(describeError(body))
+      // The development server answers with an empty 502 when it can't reach the backend.
+      if (response.status === 502 && !body) throw new Error(BACKEND_DOWN_ERROR)
+      if (!response.ok) throw new Error(describeError(body))
+      // Another program on the backend's port may answer with its own JSON.
+      if (!Array.isArray(body?.results) || !Array.isArray(body.query_position)) throw new Error(GENERIC_ERROR)
       updateResponse(submittedView, { data: body, submittedQuery: requestQuery })
     } catch (requestError) {
       updateResponse(submittedView, { data: null, error: requestError.message, submittedQuery: '' })
