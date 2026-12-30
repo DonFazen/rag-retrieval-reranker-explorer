@@ -87,6 +87,7 @@ describe('App reranking', () => {
     ['the query', { query: ['Ensure this field has no more than 4000 characters.'] }, 'Search query: Ensure this field has no more than 4000 characters.'],
     ['top_k', { top_k: ['top_k cannot exceed the number of document chunks.'] }, 'Relevant results: top_k cannot exceed the number of document chunks.'],
     ['several fields', { documents: { 2: ['Too long.'] }, query: ['Too long.'] }, 'Chunk 3: Too long. Search query: Too long.'],
+    ['exactly three chunks', { documents: { 0: ['Too long.'], 1: ['Too long.'], 2: ['Too long.'] } }, 'Chunk 1: Too long. Chunk 2: Too long. Chunk 3: Too long.'],
     ['many chunks', { documents: { 0: ['Too long.'], 1: ['Too long.'], 4: ['Too long.'], 5: ['Too long.'], 9: ['Too long.'] } }, 'Chunk 1: Too long. Chunk 2: Too long. Chunk 5: Too long. (and 2 more)'],
     ['an unknown field', { other: ['Something else.'] }, 'The request could not be completed.'],
     ['nothing', null, 'The request could not be completed.'],
@@ -101,6 +102,15 @@ describe('App reranking', () => {
 
   it('shows the generic message when an error response is not JSON', async () => {
     fetch.mockResolvedValue({ ok: false, json: async () => JSON.parse('<h1>Bad Gateway</h1>') })
+    render(<App />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Visualize similarity' }))
+
+    expect((await screen.findByRole('alert')).textContent).toBe('The request could not be completed.')
+  })
+
+  it('shows the generic message when a successful response is not JSON', async () => {
+    fetch.mockResolvedValue({ ok: true, json: async () => JSON.parse('<h1>Hello</h1>') })
     render(<App />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Visualize similarity' }))
