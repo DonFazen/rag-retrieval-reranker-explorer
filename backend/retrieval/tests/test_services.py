@@ -6,7 +6,7 @@ import numpy as np
 from django.conf import settings
 from django.test import SimpleTestCase
 
-from retrieval.services import RERANK_UNAVAILABLE_MESSAGE, ProviderError, rerank, retrieve
+from retrieval.services import RERANK_SETUP_MESSAGE, RERANK_UNAVAILABLE_MESSAGE, ProviderError, rerank, retrieve
 
 
 class FakeEmbeddingModel:
@@ -147,26 +147,38 @@ class RetrievalServiceTests(SimpleTestCase):
         self.assertNotIn("invalid client config", str(raised.exception))
 
     @patch.dict(os.environ, {"RERANK_PROVIDER": "openai"}, clear=True)
-    def test_rerank_missing_api_key_raises_generic_provider_error(self):
+    def test_rerank_missing_api_key_raises_setup_error(self):
         with self.assertLogs("retrieval.services", level="WARNING") as logs:
-            with self.assertRaisesRegex(ProviderError, RERANK_UNAVAILABLE_MESSAGE) as raised:
+            with self.assertRaisesRegex(ProviderError, RERANK_SETUP_MESSAGE) as raised:
                 rerank("query", [{"id": 0, "document": "first", "cosine_rank": 1}])
         self.assertNotIn("OPENAI_API_KEY", str(raised.exception))
         self.assertTrue(any("OPENAI_API_KEY" in msg for msg in logs.output))
 
     @patch.dict(os.environ, {"RERANK_PROVIDER": "openai", "OPENAI_API_KEY": "oa-key"}, clear=True)
-    def test_rerank_missing_optional_package_raises_generic_provider_error(self):
+    def test_rerank_missing_optional_package_raises_setup_error(self):
         with patch.dict("sys.modules", {"langchain_openai": None}):
             with self.assertLogs("retrieval.services", level="WARNING") as logs:
-                with self.assertRaisesRegex(ProviderError, RERANK_UNAVAILABLE_MESSAGE) as raised:
+                with self.assertRaisesRegex(ProviderError, RERANK_SETUP_MESSAGE) as raised:
                     rerank("query", [{"id": 0, "document": "first", "cosine_rank": 1}])
         self.assertNotIn("langchain-openai", str(raised.exception))
         self.assertTrue(any("langchain-openai" in msg for msg in logs.output))
 
     @patch.dict(os.environ, {"RERANK_PROVIDER": "unknown"}, clear=True)
-    def test_rerank_unsupported_provider_raises_generic_provider_error(self):
+    def test_rerank_unsupported_provider_raises_setup_error(self):
         with self.assertLogs("retrieval.services", level="WARNING") as logs:
-            with self.assertRaisesRegex(ProviderError, RERANK_UNAVAILABLE_MESSAGE) as raised:
+            with self.assertRaisesRegex(ProviderError, RERANK_SETUP_MESSAGE) as raised:
                 rerank("query", [{"id": 0, "document": "first", "cosine_rank": 1}])
         self.assertNotIn("unknown", str(raised.exception))
         self.assertTrue(any("unknown" in msg for msg in logs.output))
+
+    def test_rerank_setup_error_for_every_provider(self):
+        for provider in ("groq", "openai", "anthropic"):
+            for env in ({}, {f"{provider.upper()}_API_KEY": "test-key"}):
+                with (
+                    self.subTest(provider=provider, has_key=bool(env)),
+                    patch.dict(os.environ, {"RERANK_PROVIDER": provider, **env}, clear=True),
+                    patch.dict("sys.modules", {f"langchain_{provider}": None}),
+                    self.assertLogs("retrieval.services", level="WARNING"),
+                    self.assertRaisesRegex(ProviderError, RERANK_SETUP_MESSAGE),
+                ):
+                    rerank("query", [{"id": 0, "document": "first", "cosine_rank": 1}])

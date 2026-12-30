@@ -1,8 +1,9 @@
+import os
 from unittest.mock import patch
 
 from rest_framework.test import APITestCase
 
-from retrieval.services import RERANK_UNAVAILABLE_MESSAGE, ProviderError
+from retrieval.services import RERANK_SETUP_MESSAGE, RERANK_UNAVAILABLE_MESSAGE, ProviderError
 
 
 class RetrievalApiTests(APITestCase):
@@ -35,3 +36,16 @@ class RetrievalApiTests(APITestCase):
         self.assertEqual(response.data, {"detail": RERANK_UNAVAILABLE_MESSAGE})
         mock_rerank.assert_called_once_with("query", [])
         mock_logger.warning.assert_called_once_with("Reranking request failed.", exc_info=True)
+
+    @patch.dict(os.environ, {}, clear=True)
+    @patch("retrieval.views.retrieve")
+    def test_rerank_endpoint_says_when_reranking_is_not_set_up(self, mock_retrieve):
+        mock_retrieve.return_value = {"query_position": [0, 0], "results": [], "total_documents": 1}
+
+        with self.assertLogs("retrieval", level="WARNING"):
+            response = self.client.post(
+                "/api/rerank/", {"documents": ["A document"], "query": "query", "top_k": 1}, format="json"
+            )
+
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.data, {"detail": RERANK_SETUP_MESSAGE})

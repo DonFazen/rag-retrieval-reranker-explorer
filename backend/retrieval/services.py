@@ -14,6 +14,7 @@ class ProviderError(Exception):
 
 
 RERANK_UNAVAILABLE_MESSAGE = "Reranking is temporarily unavailable. Try again later or use cosine similarity."
+RERANK_SETUP_MESSAGE = "Reranking isn't set up. See Setup in the README."
 
 
 @lru_cache(maxsize=1)
@@ -107,13 +108,13 @@ def _build_rerank_llm():
         api_key = os.environ.get("GROQ_API_KEY")
         if not api_key:
             logger.warning("Missing GROQ_API_KEY for rerank provider 'groq'.")
-            raise ProviderError(RERANK_UNAVAILABLE_MESSAGE)
+            raise ProviderError(RERANK_SETUP_MESSAGE)
         model = os.environ.get("GROQ_RERANK_MODEL", "").strip() or explicit_model or _DEFAULT_RERANK_MODELS["groq"]
         try:
             from langchain_groq import ChatGroq
         except ImportError as exc:
             logger.warning("langchain-groq is not installed for RERANK_PROVIDER=groq.")
-            raise ProviderError(RERANK_UNAVAILABLE_MESSAGE) from exc
+            raise ProviderError(RERANK_SETUP_MESSAGE) from exc
         return ChatGroq(
             model=model,
             api_key=api_key,
@@ -125,13 +126,13 @@ def _build_rerank_llm():
         api_key = os.environ.get("OPENAI_API_KEY")
         if not api_key:
             logger.warning("Missing OPENAI_API_KEY for rerank provider 'openai'.")
-            raise ProviderError(RERANK_UNAVAILABLE_MESSAGE)
+            raise ProviderError(RERANK_SETUP_MESSAGE)
         model = explicit_model or _DEFAULT_RERANK_MODELS["openai"]
         try:
             from langchain_openai import ChatOpenAI
         except ImportError as exc:
             logger.warning("langchain-openai is not installed for RERANK_PROVIDER=openai.")
-            raise ProviderError(RERANK_UNAVAILABLE_MESSAGE) from exc
+            raise ProviderError(RERANK_SETUP_MESSAGE) from exc
         return ChatOpenAI(
             model=model,
             api_key=api_key,
@@ -143,20 +144,20 @@ def _build_rerank_llm():
         api_key = os.environ.get("ANTHROPIC_API_KEY")
         if not api_key:
             logger.warning("Missing ANTHROPIC_API_KEY for rerank provider 'anthropic'.")
-            raise ProviderError(RERANK_UNAVAILABLE_MESSAGE)
+            raise ProviderError(RERANK_SETUP_MESSAGE)
         model = explicit_model or _DEFAULT_RERANK_MODELS["anthropic"]
         try:
             from langchain_anthropic import ChatAnthropic
         except ImportError as exc:
             logger.warning("langchain-anthropic is not installed for RERANK_PROVIDER=anthropic.")
-            raise ProviderError(RERANK_UNAVAILABLE_MESSAGE) from exc
+            raise ProviderError(RERANK_SETUP_MESSAGE) from exc
         return ChatAnthropic(
             model=model,
             api_key=api_key,
         ).with_structured_output(_RERANK_OUTPUT_SCHEMA)
 
     logger.warning("Unsupported rerank provider %r; expected 'groq', 'openai', or 'anthropic'.", provider)
-    raise ProviderError(RERANK_UNAVAILABLE_MESSAGE)
+    raise ProviderError(RERANK_SETUP_MESSAGE)
 
 
 def _extract_completion_text(content):
