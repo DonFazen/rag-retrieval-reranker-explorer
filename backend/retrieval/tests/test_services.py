@@ -170,3 +170,15 @@ class RetrievalServiceTests(SimpleTestCase):
                 rerank("query", [{"id": 0, "document": "first", "cosine_rank": 1}])
         self.assertNotIn("unknown", str(raised.exception))
         self.assertTrue(any("unknown" in msg for msg in logs.output))
+
+    def test_rerank_setup_error_for_every_provider(self):
+        for provider in ("groq", "openai", "anthropic"):
+            for env in ({}, {f"{provider.upper()}_API_KEY": "test-key"}):
+                with (
+                    self.subTest(provider=provider, has_key=bool(env)),
+                    patch.dict(os.environ, {"RERANK_PROVIDER": provider, **env}, clear=True),
+                    patch.dict("sys.modules", {f"langchain_{provider}": None}),
+                    self.assertLogs("retrieval.services", level="WARNING"),
+                    self.assertRaisesRegex(ProviderError, RERANK_SETUP_MESSAGE),
+                ):
+                    rerank("query", [{"id": 0, "document": "first", "cosine_rank": 1}])

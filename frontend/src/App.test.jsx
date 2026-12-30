@@ -128,6 +128,15 @@ describe('App reranking', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('The backend isn\'t running. See "Run locally" in the README.')
   })
 
+  it('shows the detail when a 502 has a JSON body', async () => {
+    fetch.mockResolvedValue({ ok: false, status: 502, json: async () => ({ detail: 'Some detail.' }) })
+    render(<App />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Visualize similarity' }))
+
+    expect((await screen.findByRole('alert')).textContent).toBe('Some detail.')
+  })
+
   it.each([
     ['no results or query position', {}],
     ['no query position', { results: [], total_documents: 0 }],
