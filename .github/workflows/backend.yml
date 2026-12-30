@@ -1,0 +1,35 @@
+name: backend
+
+# Runs the backend tests on every change to it. They use a fake embedding model, so
+# sentence-transformers and its very large dependencies are not installed.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'backend/**'
+      - '.github/workflows/backend.yml'
+  pull_request:
+    paths:
+      - 'backend/**'
+      - '.github/workflows/backend.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ['3.10', '3.14']
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: backend/requirements-base.txt
+      - run: python -m pip install -r backend/requirements-base.txt
+      - run: python backend/manage.py test retrieval.tests
