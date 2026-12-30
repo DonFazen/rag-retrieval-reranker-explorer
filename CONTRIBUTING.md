@@ -82,7 +82,9 @@ cd packages/llm-reranker && npm run typecheck && npm test && npm run build && np
 .venv/bin/pytest packages/llm-reranker-py
 ```
 
-CI runs the package checks automatically on every pull request that touches `packages/llm-reranker/` or `packages/llm-reranker-py/`. Please run the backend and frontend checks locally; CI doesn't cover them yet.
+CI runs these checks automatically on every pull request that touches `backend/`, `frontend/`, `packages/llm-reranker/` or `packages/llm-reranker-py/`.
+
+Add new backend dependencies to `backend/requirements-base.txt`. CI installs that file. `backend/requirements.txt` adds `sentence-transformers` to it for normal use.
 
 ## Working on `llm-reranker`
 
