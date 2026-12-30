@@ -2,8 +2,13 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App.jsx'
 
+const plot = vi.hoisted(() => ({ props: null }))
+
 vi.mock('react-plotly.js', () => ({
-  default: () => <div data-testid="plot" />,
+  default: (props) => {
+    plot.props = props
+    return <div data-testid="plot" />
+  },
 }))
 
 describe('App reranking', () => {
@@ -196,6 +201,45 @@ describe('App reranking', () => {
 
     await screen.findByText('First cosine candidate')
     expect(fetch).toHaveBeenCalledExactlyOnceWith('/api/retrieve/', expect.objectContaining({ method: 'POST' }))
+  })
+
+  it('labels the chart by chunk and names the score on each tab', async () => {
+    fetch.mockResolvedValueOnce(resultsResponse(cosineResults)).mockResolvedValueOnce(resultsResponse(rerankResults))
+    render(<App />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Visualize similarity' }))
+    await screen.findByText('First cosine candidate')
+    let points = plot.props.data[1]
+    expect(points.text).toEqual(['Chunk 1', 'Chunk 2'])
+    expect(points.marker.colorbar.title).toEqual({ text: 'Cosine score' })
+    expect(points.hovertemplate).toContain('Cosine:')
+    expect(points.hovertemplate).not.toContain('Rerank')
+
+    selectReranker()
+    fireEvent.click(screen.getByRole('button', { name: 'Retrieve and rerank' }))
+    await screen.findByText('95.0')
+    points = plot.props.data[1]
+    expect(points.text).toEqual(['Chunk 2', 'Chunk 1'])
+    expect(points.marker.colorbar.title).toEqual({ text: 'Rerank score' })
+    expect(points.hovertemplate).toContain('Rerank:')
+  })
+
+  it.each([
+    ['a short chunk', 'Bananas are yellow.', 'Bananas are yellow.'],
+    ['words', 'Reranking uses a language model to assess relevance', 'Reranking uses a language model to<br>assess relevance'],
+    ['a long link', `See https://example.com/${'a'.repeat(30)}`, `See<br>https://example.com/${'a'.repeat(16)}<br>${'a'.repeat(14)}`],
+    ['a very long chunk', 'b'.repeat(36 * 7), `${'b'.repeat(36)}<br>`.repeat(6) + '…'],
+    ['exactly six lines', 'b'.repeat(36 * 6), Array(6).fill('b'.repeat(36)).join('<br>')],
+    ['tags', 'Use <b> & <br>', 'Use &lt;b&gt; &amp; &lt;br&gt;'],
+    ['emoji', '😀'.repeat(37), `${'😀'.repeat(36)}<br>😀`],
+  ])('fits %s in the chart tooltip', async (_name, document, tooltip) => {
+    fetch.mockResolvedValue(resultsResponse([{ ...cosineResults[0], document }]))
+    render(<App />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Visualize similarity' }))
+    await screen.findByRole('article')
+
+    expect(plot.props.data[1].customdata[0][0]).toBe(tooltip)
   })
 
   it('keeps cosine results out of the unsubmitted reranker view and restores them when switching back', async () => {
