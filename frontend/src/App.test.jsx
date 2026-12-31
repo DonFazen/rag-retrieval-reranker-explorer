@@ -211,6 +211,11 @@ describe('App reranking', () => {
     await screen.findByText('First cosine candidate')
     let points = plot.props.data[1]
     expect(points.text).toEqual(['Chunk 1', 'Chunk 2'])
+    expect(points.hovertemplate).toContain('%{customdata[0]}')
+    expect(points.marker.line).toEqual({ color: '#e7eef8', width: 1.5 })
+    expect(plot.props.data.map((trace) => trace.cliponaxis)).toEqual([false, false])
+    expect(plot.props.layout.font.color).toBe('#e7eef8')
+    expect(plot.props.layout.hoverlabel).toMatchObject({ bgcolor: '#07111f', font: { color: '#e7eef8' } })
     expect(points.marker.colorbar.title).toEqual({ text: 'Cosine score' })
     expect(points.hovertemplate).toContain('Cosine:')
     expect(points.hovertemplate).not.toContain('Rerank')
