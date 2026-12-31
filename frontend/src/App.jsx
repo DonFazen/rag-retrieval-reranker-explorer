@@ -11,6 +11,11 @@ const GENERIC_ERROR = 'The request could not be completed.'
 const BACKEND_DOWN_ERROR = 'The backend isn\'t running. See "Run locally" in the README.'
 const FIELD_LABELS = { documents: 'Document chunks', query: 'Search query', top_k: 'Relevant results' }
 const MAX_SHOWN_PROBLEMS = 3
+// Plotly draws its own text, so it needs the page's colours too.
+const CHART_TEXT = '#e7eef8'
+const CHART_MUTED = '#91a3b9'
+const CHART_TOOLTIP = '#07111f'
+const MAX_TOOLTIP_LINES = 6
 
 // Django REST Framework puts some errors in `detail` and groups validation errors by field.
 // Errors for single chunks are grouped once more, by the position of the chunk in the list.
@@ -32,6 +37,15 @@ function describeError(body) {
 
 function withLabel(label, messages) {
   return [messages].flat().filter((message) => typeof message === 'string').map((message) => `${label}: ${message}`)
+}
+
+// Plotly doesn't wrap tooltips, so this makes lines of up to 36 characters and only splits words that are longer.
+// Plotly also reads tags such as <b> in tooltips, so the text is escaped.
+function tooltipText(text) {
+  const lines = (text.match(/.{1,36}(?:\s+|$)|.{1,36}/gu) ?? []).map((line) => line.trim())
+  const shown = lines.slice(0, MAX_TOOLTIP_LINES)
+  if (lines.length > shown.length) shown.push('…')
+  return shown.map((line) => line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')).join('<br>')
 }
 
 function App() {
@@ -98,27 +112,32 @@ function App() {
       x: [data.query_position[0]],
       y: [data.query_position[1]],
       text: ['Query'],
+      hovertemplate: 'Query<extra></extra>',
       mode: 'markers+text',
       type: 'scatter',
       textposition: 'top center',
+      cliponaxis: false,
       marker: { color: '#f6ad55', size: 18, symbol: 'star' },
       name: 'Query',
     },
     {
       x: data.results.map((item) => item.position[0]),
       y: data.results.map((item) => item.position[1]),
-      text: data.results.map((item) => `#${item.id + 1}`),
-      customdata: data.results.map((item) => [item.document, item.cosine_similarity, item.rerank_score]),
-      hovertemplate: '<b>%{customdata[0]}</b><br>Cosine: %{customdata[1]:.3f}<br>Rerank: %{customdata[2]:.1f}<extra></extra>',
+      text: data.results.map((item) => `Chunk ${item.id + 1}`),
+      customdata: data.results.map((item) => [tooltipText(item.document), item.cosine_similarity, item.rerank_score]),
+      hovertemplate: `<b>%{text}</b><br>%{customdata[0]}<br>Cosine: %{customdata[1]:.3f}${isReranked ? '<br>Rerank: %{customdata[2]:.1f}' : ''}<extra></extra>`,
       mode: 'markers+text',
       type: 'scatter',
       textposition: 'top center',
+      cliponaxis: false,
       marker: {
         color: data.results.map((item) => isReranked ? item.rerank_score : item.cosine_similarity),
         colorscale: 'Viridis',
         size: 15,
+        // The outline keeps low scores visible: their purple is close to the background.
+        line: { color: CHART_TEXT, width: 1.5 },
         showscale: true,
-        colorbar: { title: isReranked ? 'Rerank score' : 'Cosine score' },
+        colorbar: { title: { text: isReranked ? 'Rerank score' : 'Cosine score' }, outlinecolor: CHART_MUTED },
       },
       name: 'Top results',
     },
@@ -169,7 +188,7 @@ function App() {
           {chartData && (
             <Plot
               data={chartData}
-              layout={{ autosize: true, height: 390, margin: { l: 30, r: 30, t: 25, b: 30 }, paper_bgcolor: 'transparent', plot_bgcolor: 'transparent', xaxis: { visible: false }, yaxis: { visible: false }, legend: { orientation: 'h' } }}
+              layout={{ autosize: true, height: 390, margin: { l: 30, r: 30, t: 25, b: 30 }, paper_bgcolor: 'transparent', plot_bgcolor: 'transparent', xaxis: { visible: false }, yaxis: { visible: false }, legend: { orientation: 'h' }, font: { color: CHART_TEXT }, hoverlabel: { align: 'left', bgcolor: CHART_TOOLTIP, bordercolor: CHART_MUTED, font: { color: CHART_TEXT } } }}
               config={{ displayModeBar: false, responsive: true }}
               className="plot"
             />
